@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultimate Offline FPS Calculator 5.0</title>
+<style>
+body { font-family: Arial,sans-serif; max-width:850px; margin:auto; padding:20px; background:#f4f4f4; }
+h2,h3 { text-align:center; margin:0; }
+.container { background:white; padding:18px; border-radius:10px; box-shadow:0 0 10px rgba(0,0,0,0.1); margin-bottom:20px; }
+button { width:100%; padding:12px; background:#4CAF50; color:white; border:none; border-radius:6px; font-size:17px; cursor:pointer; }
+button:hover { background:#45a049; }
+#fpsForm { display:none; }
+select { width:100%; padding:10px; margin-bottom:12px; border-radius:6px; border:1px solid #ccc; font-size:16px; }
+#result { margin-top:20px; font-weight:bold; text-align:center; font-size:18px; padding:10px; border-radius:6px; color:white;}
+.note { text-align:center; font-size:12px; color:gray; margin-top:10px; }
+
+.game-list { max-height:300px; overflow-y:auto; border:1px solid #ccc; border-radius:6px; padding:5px; margin-bottom:12px; }
+.game-item { display:flex; align-items:center; padding:8px; cursor:pointer; border-radius:6px; margin-bottom:4px; }
+.game-item:hover { background:#f0f0f0; }
+.game-item img { width:40px; height:40px; object-fit:contain; margin-right:12px; }
+.selected { background:#d0f0d0 !important; }
+</style>
+</head>
+<body>
+
+<!-- اختيار اللغة -->
+<label for="language">Language:</label>
+<select id="language" onchange="changeLanguage()">
+  <option value="en">English</option>
+  <option value="ar">العربية</option>
+  <option value="fr">Français</option>
+</select>
+
+<!-- واجهة التعريف -->
+<div id="intro" class="container">
+<h2 id="introTitle"></h2>
+<p id="introDesc"></p>
+<h3 id="introDev"></h3>
+<p id="introEmail"></p>
+<p class="note" id="introNote"></p>
+<button id="introBtn" onclick="showCalculator()"></button>
+</div>
+
+<!-- صفحة الحساب -->
+<div id="fpsForm" class="container">
+
+<label id="lblCPUBrand"></label>
+<select id="cpuBrand" onchange="filterCPUBrand()">
+  <option value="All">All</option>
+  <option value="Intel">Intel</option>
+  <option value="Ryzen">Ryzen</option>
+</select>
+
+<label id="lblCPUSeries"></label>
+<select id="cpuSeries" onchange="filterCPUModel()">
+  <option value="All">All</option>
+</select>
+
+<label id="lblCPUModel"></label>
+<select id="cpuModel"></select>
+
+<label id="lblGPUCategory"></label>
+<select id="gpuCategory" onchange="filterGPU()">
+  <option value="All">All</option>
+  <option value="GTX">GTX</option>
+  <option value="RTX">RTX</option>
+  <option value="RX">RX</option>
+</select>
+
+<label id="lblGPU"></label>
+<select id="gpu"></select>
+
+<label id="lblRAM"></label>
+<select id="ram"></select>
+
+<label id="lblGame"></label>
+<div class="game-list" id="gameList"></div>
+<input type="hidden" id="selectedGame">
+
+<label id="lblResolution"></label>
+<select id="resolution">
+<option>1080p</option>
+<option>1440p</option>
+<option>4K</option>
+</select>
+
+<label id="lblPreset"></label>
+<select id="preset">
+<option>Low</option>
+<option>Medium</option>
+<option>High</option>
+</select>
+
+<button id="btnCalculate" onclick="calculateFPS()"></button>
+<div id="result"></div>
+<p class="note" id="resultNote"></p>
+
+</div>
+
+<script>
+// ======== النصوص ========
+const texts = {
+en:{introTitle:"Welcome to Ultimate FPS Calculator 5.0", introDesc:"Estimate your PC build FPS on popular games.", introDev:"Developer: Youssef Loujabe", introEmail:"Email: youssefloujab11@gmail.com", introNote:"⚠️ The FPS shown are estimates based on typical hardware performance. Real results may vary due to drivers, updates, background apps, and system conditions.", introBtn:"Continue", lblCPUBrand:"CPU Brand:", lblCPUSeries:"CPU Series:", lblCPUModel:"CPU Model:", lblGPUCategory:"GPU Category:", lblGPU:"GPU:", lblRAM:"RAM:", lblGame:"Select Game:", lblResolution:"Resolution:", lblPreset:"Quality Preset:", btnCalculate:"Calculate FPS", resultNote:"*FPS estimates are approximate*"},
+ar:{introTitle:"مرحبا بك في Ultimate FPS Calculator 5.0", introDesc:"تطبيق لتقدير أداء تجميعة الكمبيوتر في الألعاب الشهيرة.", introDev:"المطور: Youssef Loujabe", introEmail:"الإيميل: youssefloujab11@gmail.com", introNote:"⚠️ القيم المعروضة FPS تقديرية بناءً على الأداء النموذجي للمكونات. قد تختلف النتائج حسب التعريفات، تحديثات الألعاب، البرامج الخلفية، وحالة النظام.", introBtn:"متابعة", lblCPUBrand:"ماركة المعالج:", lblCPUSeries:"سلسلة المعالج:", lblCPUModel:"موديل المعالج:", lblGPUCategory:"نوع كارت الشاشة:", lblGPU:"كارت الشاشة:", lblRAM:"الرام:", lblGame:"اختيار اللعبة:", lblResolution:"الدقة:", lblPreset:"جودة اللعبة:", btnCalculate:"احسب FPS", resultNote:"*النتائج تقريبية*"},
+fr:{introTitle:"Bienvenue dans Ultimate FPS Calculator 5.0", introDesc:"Estimez le FPS de votre PC sur les jeux populaires.", introDev:"Développeur: Youssef Loujabe", introEmail:"Email: youssefloujab11@gmail.com", introNote:"⚠️ Les valeurs de FPS sont des estimations basées sur les performances habituelles du matériel. Les résultats réels peuvent varier selon les pilotes, mises à jour, applications en arrière-plan et état du système.", introBtn:"Continuer", lblCPUBrand:"Marque CPU:", lblCPUSeries:"Série CPU:", lblCPUModel:"Modèle CPU:", lblGPUCategory:"Catégorie GPU:", lblGPU:"GPU:", lblRAM:"RAM:", lblGame:"Choisir Jeu:", lblResolution:"Résolution:", lblPreset:"Qualité:", btnCalculate:"Calculer FPS", resultNote:"*Résultats approximatifs*"}
+};
+
+// ======== بيانات التطبيق ========
+// المعالجات
+const allCPUs = {
+"Intel":{"i3":["i3-10100","i3-10105","i3-10320","i3-11100","i3-11105","i3-11320","i3-12100","i3-12105","i3-12320","i3-13100"],
+"i5":["i5-10400","i5-10405","i5-11400","i5-11405","i5-11600","i5-11605","i5-12400","i5-12405","i5-12600K","i5-12605K"],
+"i7":["i7-10700","i7-10705","i7-11700","i7-11705","i7-11700K","i7-11705K","i7-12700K","i7-12705K","i7-13700","i7-13705"],
+"i9":["i9-10900","i9-10905","i9-11900","i9-11905","i9-11900K","i9-11905K","i9-12900K","i9-12905K","i9-13900K","i9-13905K"]},
+"Ryzen":{"3":["3100","3105","3300X","3305X","4100","4105","4300G","4300GE","4350G","4350GE"],
+"5":["3600","3605","5600X","5605X","4600G","4600GE","5600G","5600GE","5600XT","5600XTE"],
+"7":["3700X","3705X","5800X","5805X","4700G","4700GE","5800G","5800GE","5800XT","5800XTE"],
+"9":["5900X","5905X","7950X","7955X","5900G","5900GE","7950G","7950GE","7950XT","7950XTE"]}};
+
+// الكروت
+const allGPUs = {
+"GTX":["1050","1050 Ti","1060","1650","1650 Super","1660","1660 Super","1660 Ti"],
+"RTX":["2060","2060 Super","2070","2070 Super","2080","2080 Super","3060","3060 Ti","3070","3070 Ti","3080","3080 Ti","3090","3090 Ti","4060","4070","4080"],
+"RX":["5500 XT","5600 XT","5700","5700 XT","6600 XT","6700 XT","6800","6800 XT","6900 XT"]};
+
+// RAM
+const allRAM = ["8GB","16GB","32GB","64GB"];
+
+// الألعاب مع أيقونات حقيقية
+const allGames = [
+{name:"GTA V",icon:"https://img.icons8.com/color/48/000000/grand-theft-auto-v.png"},
+{name:"Cyberpunk 2077",icon:"https://img.icons8.com/color/48/000000/cyberpunk-2077.png"},
+{name:"Fortnite",icon:"https://img.icons8.com/color/48/000000/fortnite.png"},
+{name:"Valorant",icon:"https://img.icons8.com/color/48/000000/valorant.png"},
+{name:"Minecraft",icon:"https://img.icons8.com/color/48/000000/minecraft.png"},
+{name:"League of Legends",icon:"https://img.icons8.com/color/48/000000/league-of-legends.png"},
+{name:"CS:GO",icon:"https://img.icons8.com/color/48/000000/counter-strike.png"},
+{name:"Apex Legends",icon:"https://img.icons8.com/color/48/000000/apex-legends.png"},
+{name:"Overwatch",icon:"https://img.icons8.com/color/48/000000/overwatch.png"},
+{name:"PUBG",icon:"https://img.icons8.com/color/48/000000/pubg.png"},
+{name:"Red Dead Redemption 2",icon:"https://img.icons8.com/color/48/000000/red-dead-redemption-2.png"},
+{name:"Elden Ring",icon:"https://img.icons8.com/color/48/000000/elden-ring.png"},
+{name:"Horizon Forbidden West",icon:"https://img.icons8.com/color/48/000000/horizon-forbidden-west.png"},
+{name:"Far Cry 6",icon:"https://img.icons8.com/color/48/000000/far-cry-6.png"},
+{name:"Rust",icon:"https://img.icons8.com/color/48/000000/rust.png"},
+{name:"Skyrim",icon:"https://img.icons8.com/color/48/000000/skyrim.png"},
+{name:"Sekiro",icon:"https://img.icons8.com/color/48/000000/sekiro.png"},
+{name:"Diablo IV",icon:"https://img.icons8.com/color/48/000000/diablo-iv.png"},
+{name:"CS2",icon:"https://img.icons8.com/color/48/000000/counter-strike-2.png"},
+{name:"Battlefield 2042",icon:"https://img.icons8.com/color/48/000000/battlefield-2042.png"}
+];
+
+// ========== الدوال ==========
+function changeLanguage(){
+  const lang = document.getElementById('language').value;
+  for(let id in texts[lang]){
+    document.getElementById(id).innerText = texts[lang][id];
+  }
+}
+changeLanguage();
+
+function showCalculator(){
+  document.getElementById('intro').style.display='none';
+  document.getElementById('fpsForm').style.display='block';
+  populateSelects();
+}
+
+function populateSelects(){
+  const cpuSeries = document.getElementById('cpuSeries');
+  const cpuModel = document.getElementById('cpuModel');
+  const gpu = document.getElementById('gpu');
+  const ram = document.getElementById('ram');
+  const gameList = document.getElementById('gameList');
+
+  cpuSeries.innerHTML="<option value='All'>All</option>";
+  cpuModel.innerHTML="<option value='All'>All</option>";
+
+  gpu.innerHTML="<option value='All'>All</option>";
+  for(let cat in allGPUs){
+    allGPUs[cat].forEach(model=>gpu.innerHTML+=`<option value="${cat} ${model}">${cat} ${model}</option>`);
+  }
+
+  ram.innerHTML="";
+  allRAM.forEach(r=>ram.innerHTML+=`<option>${r}</option>`);
+
+  gameList.innerHTML="";
+  allGames.forEach(g=>{
+    const div = document.createElement('div');
+    div.className="game-item";
+    div.innerHTML = `<img src="${g.icon}"> ${g.name}`;
+    div.onclick = ()=>{document.getElementById('selectedGame').value=g.name; highlightSelected(div);};
+    gameList.appendChild(div);
+  });
+}
+
+function highlightSelected(div){document.querySelectorAll('.game-item').forEach(d=>d.classList.remove('selected')); div.classList.add('selected');}
+
+function filterCPUBrand(){
+  const brand = document.getElementById('cpuBrand').value;
+  const seriesSelect = document.getElementById('cpuSeries');
+  seriesSelect.innerHTML="<option value='All'>All</option>";
+  if(brand!=="All"){for(let series in allCPUs[brand]) seriesSelect.innerHTML+=`<option value="${series}">${series}</option>`;}
+  filterCPUModel();
+}
+
+function filterCPUModel(){
+  const brand = document.getElementById('cpuBrand').value;
+  const series = document.getElementById('cpuSeries').value;
+  const modelSelect = document.getElementById('cpuModel');
+  modelSelect.innerHTML="<option value='All'>All</option>";
+  if(brand!=="All" && series!=="All"){allCPUs[brand][series].forEach(model=>modelSelect.innerHTML+=`<option value="${model}">${model}</option>`);}
+}
+
+function filterGPU(){
+  const cat = document.getElementById('gpuCategory').value;
+  const gpuSelect = document.getElementById('gpu');
+  gpuSelect.innerHTML="<option value='All'>All</option>";
+  if(cat!=="All"){allGPUs[cat].forEach(model=>gpuSelect.innerHTML+=`<option value="${cat} ${model}">${cat} ${model}</option>`);}
+  else {for(let c in allGPUs){allGPUs[c].forEach(model=>gpuSelect.innerHTML+=`<option value="${c} ${model}">${c} ${model}</option>`);}}
+}
+
+function calculateFPS(){
+  const cpu = document.getElementById('cpuModel').value;
+  const gpu = document.getElementById('gpu').value;
+  const ram = document.getElementById('ram').value;
+  const preset = document.getElementById('preset').value;
+  const resolution = document.getElementById('resolution').value;
+  const game = document.getElementById('selectedGame').value;
+
+  if(!game){alert("Please select a game"); return;}
+
+  let cpuScore = cpu!=="All"?100:50;
+  let gpuScore = gpu!=="All"?120:60;
+  let ramScore = ram!=="8GB"?10:5;
+
+  let fps = cpuScore*0.3 + gpuScore*0.6 + ramScore*0.1;
+
+  if(preset==="Low") fps *= 1.2;
+  else if(preset==="Medium") fps *= 1;
+  else fps *= 0.8;
+
+  if(resolution==="1440p") fps *= 0.8;
+  else if(resolution==="4K") fps *= 0.6;
+
+  fps = Math.round(fps);
+
+  let color = fps>=120?"green":fps>=60?"orange":"red";
+
+  const resultDiv = document.getElementById('result');
+  resultDiv.innerText = `${game} Estimated FPS: ${fps}`;
+  resultDiv.style.backgroundColor = color;
+}
+</script>
+
+</body>
+</html>
